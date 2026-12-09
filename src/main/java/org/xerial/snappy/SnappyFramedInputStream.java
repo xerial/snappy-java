@@ -555,6 +555,8 @@ public final class SnappyFramedInputStream
 
         final FrameData frameData = getFrameData(input);
 
+        final int frameLength;
+
         if (FrameAction.UNCOMPRESS == frameMetaData.frameAction) {
 
             input.position(frameData.offset);
@@ -576,26 +578,29 @@ public final class SnappyFramedInputStream
 
             uncompressedDirect.clear();
 
-            this.valid = Snappy.uncompress(input, uncompressedDirect);
+            frameLength = Snappy.uncompress(input, uncompressedDirect);
 
-            uncompressedDirect.get(buffer, 0, valid);
-            this.position = 0;
+            uncompressedDirect.get(buffer, 0, frameLength);
         }
         else {
             // we need to start reading at the offset
             input.position(frameData.offset);
-            this.position = 0;
-            this.valid = input.remaining();
-            this.input.get(buffer, 0, input.remaining());
+            frameLength = input.remaining();
+            this.input.get(buffer, 0, frameLength);
         }
 
         if (verifyChecksums) {
-            final int actualCrc32c = SnappyFramed.maskedCrc32c(crc32, buffer,
-                    position, valid - position);
+            final int actualCrc32c = SnappyFramed.maskedCrc32c(crc32, buffer, 0,
+                    frameLength);
             if (frameData.checkSum != actualCrc32c) {
                 throw new IOException("Corrupt input: invalid checksum");
             }
         }
+
+        // Make the frame readable only once it has been verified, so that a caller which continues after the
+        // error cannot read data that failed the check
+        this.position = 0;
+        this.valid = frameLength;
 
         return true;
     }

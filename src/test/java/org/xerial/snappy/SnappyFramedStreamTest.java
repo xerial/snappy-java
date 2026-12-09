@@ -180,6 +180,25 @@ public class SnappyFramedStreamTest
     }
 
     @Test
+    public void testFrameWithInvalidChecksumIsNotReadable()
+            throws Exception
+    {
+        // flag = 1, size = 8, crc32c = 0, block data = [abcd]
+        byte[] block = {1, 8, 0, 0, 0, 0, 0, 0, 'a', 'b', 'c', 'd'};
+        InputStream in = createInputStream(new ByteArrayInputStream(
+                blockToStream(block)), true);
+        try {
+            in.read(new byte[4], 0, 4);
+            fail("expected IOException");
+        }
+        catch (IOException e) {
+            // expected: the frame does not match its checksum
+        }
+        assertEquals(-1, in.read(new byte[4], 0, 4));
+        assertEquals(-1, in.read());
+    }
+
+    @Test
     public void testInvalidChecksumIgnoredWhenVerificationDisabled()
             throws Exception
     {
