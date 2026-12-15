@@ -522,6 +522,27 @@ public final class SnappyFramedInputStream
             return false;
         }
 
+        // A compressed frame can declare an uncompressed length of zero, which leaves nothing to read, so
+        // keep reading frames until one holds data. Loop rather than recurse, since a run of such 9-byte
+        // frames would otherwise exhaust the stack
+        while (readFrame()) {
+            if (available() > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Reads the next frame into {@link #buffer}, skipping any skippable chunks that precede it.
+     *
+     * @return false once the end of the stream has been reached.
+     * @throws IOException
+     */
+    private boolean readFrame()
+            throws IOException
+    {
         // Skip chunks in a loop rather than recursively: a zero-length skippable chunk is only 4 bytes, so
         // recursing per chunk lets a small input exhaust the stack
         FrameMetaData frameMetaData;
