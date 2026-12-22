@@ -309,7 +309,13 @@ download_url() {
 
   mkdir -p "${jar%/*}" && {
     if command -v curl >/dev/null 2>&1; then
-      curl --fail --silent --show-error --location --retry 5 "$url" --output "$jar"
+      # Maven Central can reject CI runners with HTTP 429 for minutes, so fall back to its mirror
+      local central="https://repo1.maven.org/maven2"
+      local mirror="https://maven-central.storage-download.googleapis.com/maven2"
+      curl --fail --silent --show-error --location --retry 2 "$url" --output "$jar" || {
+        [[ "$url" == "$central"/* ]] &&
+          curl --fail --silent --show-error --location --retry 5 "${mirror}${url#"$central"}" --output "$jar"
+      }
     elif command -v wget >/dev/null 2>&1; then
       wget -q -O "$jar" "$url"
     fi
