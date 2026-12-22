@@ -154,7 +154,9 @@ OsgiKeys.additionalHeaders :=
         "org/xerial/snappy/native/AIX/ppc64/libsnappyjava.a;osname=aix;processor=ppc64",
         "org/xerial/snappy/native/SunOS/x86/libsnappyjava.so;osname=sunos;processor=x86",
         "org/xerial/snappy/native/SunOS/x86_64/libsnappyjava.so;osname=sunos;processor=x86-64",
-        "org/xerial/snappy/native/SunOS/sparc/libsnappyjava.so;osname=sunos;processor=sparc"
+        "org/xerial/snappy/native/SunOS/sparc/libsnappyjava.so;osname=sunos;processor=sparc",
+        // Optional: the bundle resolves on other platforms too, where the pure-java implementation is used
+        "*"
       ).mkString(","),
     "Bundle-DocURL"           -> "http://www.xerial.org/",
     "Bundle-License"          -> "http://www.apache.org/licenses/LICENSE-2.0.txt",
