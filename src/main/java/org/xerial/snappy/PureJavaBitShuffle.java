@@ -75,8 +75,9 @@ final class PureJavaBitShuffle
     {
         byte[] out = new byte[in.length];
         int shuffledLength = in.length - in.length % (8 * typeSize);
-        for (int start = 0; start < shuffledLength; start += BLOCK_BYTES) {
-            int length = Math.min(BLOCK_BYTES, shuffledLength - start);
+        // Advance by the actual length, since adding BLOCK_BYTES can overflow for inputs close to 2GB
+        for (int start = 0, length; start < shuffledLength; start += length) {
+            length = Math.min(BLOCK_BYTES, shuffledLength - start);
             if (shuffle) {
                 shuffleBlock(in, out, start, length, typeSize);
             }
