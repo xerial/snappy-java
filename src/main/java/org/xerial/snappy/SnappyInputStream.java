@@ -513,17 +513,13 @@ public class SnappyInputStream
     public int read()
             throws IOException
     {
-        if (uncompressedCursor < uncompressedLimit) {
-            return uncompressed[uncompressedCursor++] & 0xFF;
-        }
-        else {
-            if (hasNextChunk()) {
-                return read();
-            }
-            else {
+        // A chunk can hold no data, so keep reading chunks in a loop until one does
+        while (uncompressedCursor >= uncompressedLimit) {
+            if (!hasNextChunk()) {
                 return -1;
             }
         }
+        return uncompressed[uncompressedCursor++] & 0xFF;
     }
 
     /* (non-Javadoc)
