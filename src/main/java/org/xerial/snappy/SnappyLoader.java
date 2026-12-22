@@ -158,13 +158,21 @@ public class SnappyLoader
         loadSnappySystemProperties();
     }
 
+    /**
+     * Whether the system properties or the configuration file ask for the pure-java implementation. Calling this method
+     * makes sure that the configuration file is loaded, which reading the constant of the property name doesn't.
+     */
+    static boolean isPureJavaForced()
+    {
+        return Boolean.getBoolean(KEY_SNAPPY_PUREJAVA);
+    }
+
     static synchronized SnappyApi loadSnappyApi()
     {
         if (snappyApi != null) {
             return snappyApi;
         }
-        String pureJava = System.getProperty(KEY_SNAPPY_PUREJAVA);
-        if ("true".equalsIgnoreCase(pureJava)) {
+        if (isPureJavaForced()) {
             setSnappyApi(new PureJavaSnappy());
             return snappyApi;
         }
@@ -176,7 +184,7 @@ public class SnappyLoader
             setSnappyApi(nativeApi);
         }
         catch (SnappyError | LinkageError e) {
-            if ("false".equalsIgnoreCase(pureJava)) {
+            if ("false".equalsIgnoreCase(System.getProperty(KEY_SNAPPY_PUREJAVA))) {
                 throw e;
             }
             Logger.getLogger(SnappyLoader.class.getName()).log(Level.WARNING,

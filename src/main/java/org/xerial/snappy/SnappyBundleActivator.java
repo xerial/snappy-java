@@ -51,7 +51,7 @@ public class SnappyBundleActivator
     public void start(BundleContext context)
             throws Exception
     {
-        if (Boolean.getBoolean(SnappyLoader.KEY_SNAPPY_PUREJAVA)) {
+        if (SnappyLoader.isPureJavaForced()) {
             SnappyLoader.loadSnappyApi();
             return;
         }

@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -148,6 +149,19 @@ public class PureJavaFallbackTest
         String output = run(withoutNativeLibrary("-Dorg.xerial.snappy.purejava=true"));
         // No warning shows that it didn't try to load the library
         assertEquals("pureJava=true", output.trim());
+    }
+
+    @Test
+    public void readsPropertyFromConfigurationFile()
+            throws Exception
+    {
+        File folder = tempFolder.newFolder();
+        FileOutputStream out = new FileOutputStream(new File(folder, SnappyLoader.SNAPPY_SYSTEM_PROPERTIES_FILE));
+        out.write("org.xerial.snappy.purejava=true".getBytes("UTF-8"));
+        out.close();
+        String output = run("-Xbootclasspath/a:" + folder.getPath());
+        assertTrue(output, output.contains("pureJava=true"));
+        assertFalse(output, output.contains(WARNING));
     }
 
     @Test
