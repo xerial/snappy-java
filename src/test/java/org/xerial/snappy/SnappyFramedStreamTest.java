@@ -119,6 +119,33 @@ public class SnappyFramedStreamTest
         assertArrayEquals(uncompress(HEADER_BYTES), empty);
     }
 
+    @Test
+    public void testEmptyCompressedFrame()
+            throws Exception
+    {
+        // flag = 0, size = 5, crc32c of "", block data = [0] (a snappy stream of uncompressed length 0)
+        byte[] emptyFrame = {0, 5, 0, 0, (byte) 0xd8, (byte) 0xea, (byte) 0x82, (byte) 0xa2, 0};
+        // flag = 1, size = 5, crc32c of "a", block data = [a]
+        byte[] rawFrame = {1, 5, 0, 0, (byte) 0x78, (byte) 0x6e, (byte) 0xe4, (byte) 0x28, 'a'};
+
+        byte[] block = new byte[emptyFrame.length + rawFrame.length];
+        System.arraycopy(emptyFrame, 0, block, 0, emptyFrame.length);
+        System.arraycopy(rawFrame, 0, block, emptyFrame.length, rawFrame.length);
+
+        // a frame that holds no data must not stop the reader short of the frames after it
+        assertArrayEquals(uncompressBlock(block), new byte[] {'a'});
+
+        // nor may it be reported as a readable byte of the uncompressed buffer
+        InputStream in = createInputStream(new ByteArrayInputStream(
+                blockToStream(emptyFrame)), true);
+        try {
+            assertEquals(in.read(), -1);
+        }
+        finally {
+            in.close();
+        }
+    }
+
     @Test(expected = EOFException.class)
     public void testShortBlockHeader()
             throws Exception
