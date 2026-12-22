@@ -143,6 +143,44 @@ public class BitShuffleTest {
     }
 
     @Test
+    public void directBuffersWithDifferentPositions()
+            throws Exception
+    {
+        ByteBuffer testData = ByteBuffer.allocateDirect(200);
+        testData.position(8);
+        for (int i = 0; i < 20; i++) {
+            testData.putInt(i * 12345);
+        }
+        testData.flip();
+        testData.position(8);
+
+        ByteBuffer shuffled = ByteBuffer.allocateDirect(200);
+        shuffled.position(40);
+        assertEquals(80, BitShuffle.shuffle(testData, BitShuffleType.INT, shuffled));
+        assertEquals(40, shuffled.position());
+        assertEquals(120, shuffled.limit());
+
+        ByteBuffer result = ByteBuffer.allocateDirect(200);
+        result.position(16);
+        assertEquals(80, BitShuffle.unshuffle(shuffled, BitShuffleType.INT, result));
+        // The input stays as it was, and the output is in [position, limit)
+        assertEquals(40, shuffled.position());
+        assertEquals(120, shuffled.limit());
+        assertEquals(16, result.position());
+        assertEquals(96, result.limit());
+        for (int i = 0; i < 20; i++) {
+            assertEquals(i * 12345, result.getInt());
+        }
+        // Nothing is written outside the output range
+        result.clear();
+        for (int i = 0; i < 200; i++) {
+            if (i < 16 || i >= 96) {
+                assertEquals(0, result.get(i));
+            }
+        }
+    }
+
+    @Test
     public void shuffleDirectShortArray()
             throws Exception
     {

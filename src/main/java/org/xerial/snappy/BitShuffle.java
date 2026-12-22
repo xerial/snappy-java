@@ -170,7 +170,8 @@ public class BitShuffle
 
     /**
      * Convert the input bit-shuffled byte array into an original array. The result is dumped
-     * to the specified output buffer.
+     * to the specified output buffer. After this call, you can retrieve it from the output buffer
+     * [pos() ... limit()).
      *
      * @param shuffled buffer[pos() ... limit()) containing the input shuffled data
      * @param type element type of the input data
@@ -199,12 +200,12 @@ public class BitShuffle
         if (output.remaining() < uLen) {
             throw new IllegalArgumentException("not enough space for output");
         }
-        int numProcessed = impl.unshuffleDirectBuffer(shuffled, uPos, typeSize, uLen, output, shuffled.position());
+        int numProcessed = impl.unshuffleDirectBuffer(shuffled, uPos, typeSize, uLen, output, output.position());
         assert(numProcessed == uLen);
 
         //         pos   limit
         // [ ......BBBBBBB.........]
-        shuffled.limit(shuffled.position() + numProcessed);
+        output.limit(output.position() + numProcessed);
         return numProcessed;
     }
 
