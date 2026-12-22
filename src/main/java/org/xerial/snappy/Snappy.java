@@ -48,7 +48,7 @@ public class Snappy
     }
 
     /**
-     * An instance of SnappyNative
+     * An instance of SnappyNative or PureJavaSnappy
      */
     private static SnappyApi impl;
 
@@ -313,6 +313,18 @@ public class Snappy
     {
         byte[] data = s.getBytes(encoding);
         return compress(data);
+    }
+
+    /**
+     * Tells which implementation is in use. The pure-java implementation is slower than the native library, and doesn't
+     * support the methods that take raw memory addresses. It is used when no native library can be loaded, or when the
+     * system property <i>org.xerial.snappy.purejava</i> is true.
+     *
+     * @return true if the pure-java implementation is in use, false if the native library is
+     */
+    public static boolean isPureJava()
+    {
+        return impl instanceof PureJavaSnappy;
     }
 
     /**
