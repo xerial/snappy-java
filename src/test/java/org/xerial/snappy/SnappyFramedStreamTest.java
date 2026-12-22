@@ -5,6 +5,8 @@ package org.xerial.snappy;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.xerial.snappy.SnappyFramed.COMPRESSED_DATA_FLAG;
 import static org.xerial.snappy.SnappyFramed.HEADER_BYTES;
@@ -16,11 +18,15 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.WritableByteChannel;
 import java.util.Arrays;
+import java.util.IdentityHashMap;
+import java.util.Map;
 
 import org.junit.Test;
+import org.xerial.snappy.pool.BufferPool;
 
 /**
  * Tests the functionality of {@link org.xerial.snappy.SnappyFramedInputStream}
@@ -439,6 +445,119 @@ public class SnappyFramedStreamTest
         final byte[] uncompressed = uncompress(stream);
 
         assertArrayEquals(random, uncompressed);
+    }
+
+    /**
+     * Counts the allocated bytes, and checks that every buffer is released exactly once
+     */
+    private static class CountingBufferPool
+            implements BufferPool
+    {
+        private final Map<Object, Boolean> inUse = new IdentityHashMap<Object, Boolean>();
+        private long allocatedBytes = 0;
+
+        @Override
+        public byte[] allocateArray(int size)
+        {
+            allocatedBytes += size;
+            byte[] array = new byte[size];
+            inUse.put(array, true);
+            return array;
+        }
+
+        @Override
+        public void releaseArray(byte[] buffer)
+        {
+            assertNotNull(inUse.remove(buffer));
+        }
+
+        @Override
+        public ByteBuffer allocateDirect(int size)
+        {
+            allocatedBytes += size;
+            ByteBuffer buffer = ByteBuffer.allocateDirect(size);
+            inUse.put(buffer, true);
+            return buffer;
+        }
+
+        @Override
+        public void releaseDirect(ByteBuffer buffer)
+        {
+            assertNotNull(inUse.remove(buffer));
+        }
+    }
+
+    private static byte[] frame(int flag, int declaredLength, byte[] checksummed, byte[] body)
+            throws IOException
+    {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        int crc32c = maskedCrc32c(checksummed);
+        out.write(new byte[] {(byte) flag, (byte) declaredLength, (byte) (declaredLength >>> 8),
+                (byte) (declaredLength >>> 16), (byte) crc32c, (byte) (crc32c >>> 8), (byte) (crc32c >>> 16),
+                (byte) (crc32c >>> 24)});
+        out.write(body);
+        return out.toByteArray();
+    }
+
+    @Test
+    public void testTruncatedLargeFrameAllocatesInProportionToInput()
+            throws IOException
+    {
+        for (int flag : new int[] {COMPRESSED_DATA_FLAG, UNCOMPRESSED_DATA_FLAG}) {
+            for (int bodyLength : new int[] {0, 100000}) {
+                byte[] body = new byte[bodyLength];
+                byte[] stream = blockToStream(frame(flag, 0xffffff, body, body));
+                CountingBufferPool pool = new CountingBufferPool();
+                SnappyFramedInputStream in = new SnappyFramedInputStream(new ByteArrayInputStream(stream), pool);
+                try {
+                    in.read();
+                    fail("expected EOFException");
+                }
+                catch (EOFException e) {
+                    // expected
+                }
+                assertTrue("allocated " + pool.allocatedBytes, pool.allocatedBytes < 1024 * 1024);
+                in.close();
+                assertTrue(pool.inUse.isEmpty());
+            }
+        }
+    }
+
+    @Test
+    public void testFramesOfVariousSizesReuseGrowingBuffers()
+            throws IOException
+    {
+        ByteArrayOutputStream blocks = new ByteArrayOutputStream();
+        ByteArrayOutputStream expected = new ByteArrayOutputStream();
+        // The last size is the largest an uncompressed frame can hold
+        for (int size : new int[] {10, 65537, 65538, 300000, 20, 1000000, 131070, 0xffffff - 4}) {
+            byte[] data = getRandom(0.5, size);
+            blocks.write(frame(UNCOMPRESSED_DATA_FLAG, size + 4, data, data));
+            expected.write(data);
+            byte[] compressed = Snappy.compress(data);
+            if (compressed.length + 4 <= 0xffffff) {
+                blocks.write(frame(COMPRESSED_DATA_FLAG, compressed.length + 4, data, compressed));
+                expected.write(data);
+            }
+        }
+        // Return the input in small pieces that don't line up with the buffer sizes
+        InputStream source = new ByteArrayInputStream(blockToStream(blocks.toByteArray()))
+        {
+            @Override
+            public synchronized int read(byte[] b, int off, int len)
+            {
+                return super.read(b, off, Math.min(len, 4099));
+            }
+        };
+
+        CountingBufferPool pool = new CountingBufferPool();
+        SnappyFramedInputStream in = new SnappyFramedInputStream(source, pool);
+        ByteArrayOutputStream actual = new ByteArrayOutputStream();
+        in.transferTo(actual);
+        in.close();
+
+        assertArrayEquals(expected.toByteArray(), actual.toByteArray());
+        assertTrue(pool.inUse.isEmpty());
     }
 
     private byte[] uncompressBlock(byte[] block)

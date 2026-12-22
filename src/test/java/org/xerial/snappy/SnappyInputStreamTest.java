@@ -236,4 +236,28 @@ public class SnappyInputStreamTest
 
         assertArrayEquals(dataMoreThan8Len, uncompressed);
     }
+
+    @Test
+    public void readSkipsChunksWithoutData()
+            throws Exception
+    {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        SnappyOutputStream out = new SnappyOutputStream(b);
+        out.close();
+        byte[] emptyChunk = {0, 0, 0, 1, 0};
+        for (int i = 0; i < 200000; i++) {
+            b.write(emptyChunk);
+        }
+        byte[] onlyEmptyChunks = b.toByteArray();
+        byte[] data = Snappy.compress(new byte[] {(byte) 0xff, 1});
+        b.write(new byte[] {0, 0, 0, (byte) data.length});
+        b.write(data);
+
+        SnappyInputStream in = new SnappyInputStream(new ByteArrayInputStream(b.toByteArray()));
+        assertEquals(0xff, in.read());
+        assertEquals(1, in.read());
+        assertEquals(-1, in.read());
+
+        assertEquals(-1, new SnappyInputStream(new ByteArrayInputStream(onlyEmptyChunks)).read());
+    }
 }

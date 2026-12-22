@@ -219,7 +219,11 @@ public final class SnappyFramedInputStream
         this.rbc = in;
         this.verifyChecksums = verifyChecksums;
 
-        allocateBuffersBasedOnSize(MAX_BLOCK_SIZE + 5);
+        final int inputSize = MAX_BLOCK_SIZE + 5;
+        final int uncompressedSize = Snappy.maxCompressedLength(inputSize);
+        this.input = bufferPool.allocateDirect(inputSize);
+        this.uncompressedDirect = bufferPool.allocateDirect(uncompressedSize);
+        this.buffer = bufferPool.allocateArray(uncompressedSize);
         this.frameHeader = ByteBuffer.allocate(4);
 
         // stream must begin with stream header
@@ -238,31 +242,58 @@ public final class SnappyFramedInputStream
     }
 
     /**
-     * @param size
+     * Reads a frame of the given length into {@link #input}, and flips it.
+     * <p>
+     * The buffer grows as the frame data arrives, so that a frame header alone cannot force a large allocation.
+     * </p>
+     *
+     * @param length the frame length declared in the frame header
+     * @throws IOException
      */
-    private void allocateBuffersBasedOnSize(int size)
+    private void readFrameData(int length)
+            throws IOException
     {
+        input.clear();
+        while (true) {
+            input.limit(min(length, input.capacity()));
+            final int expected = input.remaining();
+            if (readBytes(rbc, input) != expected) {
+                throw new EOFException("unexpectd EOF when reading frame");
+            }
+            if (input.position() == length) {
+                break;
+            }
+
+            final ByteBuffer larger = bufferPool.allocateDirect((int) Math.min(length, input.capacity() * 2L));
+            larger.clear();
+            input.flip();
+            larger.put(input);
+            final ByteBuffer smaller = input;
+            input = larger;
+            bufferPool.releaseDirect(smaller);
+        }
+        input.flip();
+    }
+
+    /**
+     * Makes {@link #uncompressedDirect} and {@link #buffer} large enough to hold the given number of bytes. Their
+     * current content is lost if they are replaced.
+     */
+    private void ensureUncompressedCapacity(int size)
+    {
+        if (size <= uncompressedDirect.capacity() && size <= buffer.length) {
+            return;
+        }
         // Clear each released buffer so that close() does not release it to the pool again if an allocation below
         // fails, which would let two streams share the same buffer
-        if (input != null) {
-            bufferPool.releaseDirect(input);
-            input = null;
-        }
-
-        if (uncompressedDirect != null) {
-            bufferPool.releaseDirect(uncompressedDirect);
-            uncompressedDirect = null;
-        }
-
-        if (buffer != null) {
-            bufferPool.releaseArray(buffer);
-            buffer = null;
-        }
-
-        input = bufferPool.allocateDirect(size);
-        final int maxCompressedLength = Snappy.maxCompressedLength(size);
-        uncompressedDirect = bufferPool.allocateDirect(maxCompressedLength);
-        buffer = bufferPool.allocateArray(maxCompressedLength);
+        final ByteBuffer oldDirect = uncompressedDirect;
+        final byte[] oldBuffer = buffer;
+        uncompressedDirect = null;
+        buffer = null;
+        bufferPool.releaseDirect(oldDirect);
+        bufferPool.releaseArray(oldBuffer);
+        uncompressedDirect = bufferPool.allocateDirect(size);
+        buffer = bufferPool.allocateArray(size);
     }
 
     @Override
@@ -560,18 +591,7 @@ public final class SnappyFramedInputStream
                     ByteBuffer.wrap(buffer));
         }
 
-        if (frameMetaData.length > input.capacity()) {
-            allocateBuffersBasedOnSize(frameMetaData.length);
-        }
-
-        input.clear();
-        input.limit(frameMetaData.length);
-
-        final int actualRead = readBytes(rbc, input);
-        if (actualRead != frameMetaData.length) {
-            throw new EOFException("unexpectd EOF when reading frame");
-        }
-        input.flip();
+        readFrameData(frameMetaData.length);
 
         final FrameData frameData = getFrameData(input);
 
@@ -585,16 +605,7 @@ public final class SnappyFramedInputStream
             // allocated below stay proportional to the frame actually read
             final int uncompressedLength = Snappy.uncompressedLength(input);
 
-            if (uncompressedLength > uncompressedDirect.capacity()) {
-                bufferPool.releaseDirect(uncompressedDirect);
-                bufferPool.releaseArray(buffer);
-                // Clear the released buffers first so that close() does not release them to the pool again if the
-                // allocation below fails, which would let two streams share the same buffer
-                uncompressedDirect = null;
-                buffer = null;
-                uncompressedDirect = bufferPool.allocateDirect(uncompressedLength);
-                buffer = bufferPool.allocateArray(uncompressedLength);
-            }
+            ensureUncompressedCapacity(uncompressedLength);
 
             uncompressedDirect.clear();
 
@@ -606,6 +617,7 @@ public final class SnappyFramedInputStream
             // we need to start reading at the offset
             input.position(frameData.offset);
             frameLength = input.remaining();
+            ensureUncompressedCapacity(frameLength);
             this.input.get(buffer, 0, frameLength);
         }
 
