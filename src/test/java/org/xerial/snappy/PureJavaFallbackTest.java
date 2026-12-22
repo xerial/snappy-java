@@ -28,7 +28,7 @@ public class PureJavaFallbackTest
     public final TemporaryFolder tempFolder = new TemporaryFolder();
 
     /**
-     * Prints the implementation in use, after a round trip through the block and stream APIs
+     * Prints the implementation in use, after a round trip through the block, stream, and BitShuffle APIs
      */
     public static class Main
     {
@@ -54,6 +54,11 @@ public class PureJavaFallbackTest
             framedOut.close();
             check(data, SnappyInputStreamTest.readFully(
                     new SnappyFramedInputStream(new ByteArrayInputStream(framed.toByteArray()))));
+
+            int[] numbers = {1, 1, 2, 3, 5, 8, 13, 21, 34, 55};
+            if (!Arrays.equals(numbers, BitShuffle.unshuffleIntArray(BitShuffle.shuffle(numbers)))) {
+                throw new AssertionError("BitShuffle round trip failed");
+            }
 
             System.out.println("pureJava=" + Snappy.isPureJava());
         }

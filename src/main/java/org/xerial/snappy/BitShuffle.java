@@ -39,9 +39,9 @@ public class BitShuffle
     }
 
     /**
-     * An instance of BitShuffleNative
+     * An instance of BitShuffleNative or PureJavaBitShuffle
      */
-    private static BitShuffleNative impl;
+    private static BitShuffleApi impl;
 
     /**
      * Apply a bit-shuffling filter into the content in the given input buffer. After bit-shuffling,

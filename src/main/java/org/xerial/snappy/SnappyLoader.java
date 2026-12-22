@@ -90,8 +90,11 @@ public class SnappyLoader
 
     private static boolean isLoaded = false;
 
+    // Loading failed once, so Snappy and BitShuffle use the pure-java implementation without trying (and warning) again
+    private static boolean fellBack = false;
+
     private static volatile SnappyApi snappyApi = null;
-    private static volatile BitShuffleNative bitshuffleApi = null;
+    private static volatile BitShuffleApi bitshuffleApi = null;
 
     private static File nativeLibFile = null;
 
@@ -169,19 +172,33 @@ public class SnappyLoader
 
     static synchronized SnappyApi loadSnappyApi()
     {
-        if (snappyApi != null) {
-            return snappyApi;
+        if (snappyApi == null) {
+            setSnappyApi(loadNativeLibraryOrFallBack() ? new SnappyNative() : new PureJavaSnappy());
         }
-        if (isPureJavaForced()) {
-            setSnappyApi(new PureJavaSnappy());
-            return snappyApi;
+        return snappyApi;
+    }
+
+    static synchronized BitShuffleApi loadBitShuffleApi()
+    {
+        if (bitshuffleApi == null) {
+            bitshuffleApi = loadNativeLibraryOrFallBack() ? new BitShuffleNative() : new PureJavaBitShuffle();
+        }
+        return bitshuffleApi;
+    }
+
+    /**
+     * @return true if the native library is loaded, false if the pure-java implementation must be used
+     */
+    private static boolean loadNativeLibraryOrFallBack()
+    {
+        if (isPureJavaForced() || fellBack) {
+            return false;
         }
         try {
             loadNativeLibrary();
-            SnappyApi nativeApi = new SnappyNative();
             // A library that loads can still lack the native methods, which only a call finds out
-            nativeApi.maxCompressedLength(1);
-            setSnappyApi(nativeApi);
+            new SnappyNative().maxCompressedLength(1);
+            return true;
         }
         catch (SnappyError | LinkageError e) {
             if ("false".equalsIgnoreCase(System.getProperty(KEY_SNAPPY_PUREJAVA))) {
@@ -191,25 +208,15 @@ public class SnappyLoader
                     "Failed to load the native library of snappy-java. Using the slower pure-java implementation instead. "
                             + "Set -D" + KEY_SNAPPY_PUREJAVA + "=true to use it without this warning, or =false to disable it.",
                     e);
-            setSnappyApi(new PureJavaSnappy());
+            fellBack = true;
+            return false;
         }
-        return snappyApi;
-    }
-
-    static synchronized BitShuffleNative loadBitShuffleApi()
-    {
-        if (bitshuffleApi != null) {
-            return bitshuffleApi;
-        }
-        loadNativeLibrary();
-        bitshuffleApi = new BitShuffleNative();
-        return bitshuffleApi;
     }
 
     /**
      * Load a native library of snappy-java
      */
-    private synchronized static void loadNativeLibrary()
+    synchronized static void loadNativeLibrary()
     {
         if (!isLoaded) {
             try {

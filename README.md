@@ -255,13 +255,10 @@ The system property `org.xerial.snappy.purejava` controls this choice. Set it be
 | `org.xerial.snappy.purejava` | Behavior |
 |---|---|
 | not set | Use the native library, or the pure-Java implementation if the library can't be loaded |
-| `true` | Always use the pure-Java implementation. `Snappy` and the stream classes load no native library |
+| `true` | Always use the pure-Java implementation. No native library is loaded |
 | `false` | Always use the native library, and throw an error if it can't be loaded |
 
-The pure-Java implementation has these limits:
-
- * The methods of `Snappy` that take raw memory addresses (`long`) throw `SnappyError`.
- * `BitShuffle` always needs the native library.
+In the pure-Java implementation, the methods of `Snappy` that take raw memory addresses (`long`) throw `SnappyError`. Everything else works the same, including the stream classes and `BitShuffle`.
 
 Versions 1.1.9.0 to 1.1.10.x ignore this property. If your application still sets it to `true`, remove the setting to keep using the native library.
 
