@@ -144,7 +144,8 @@ public class PureJavaFallbackTest
         String output = run("-Dorg.xerial.snappy.tempdir=" + notFolder.getPath(),
                 "-Djava.library.path=" + tempFolder.newFolder().getPath());
         assertTrue(output, output.contains("pureJava=true"));
-        assertTrue(output, output.contains("FileNotFoundException: " + notFolder.getPath()));
+        // The exception class depends on whether the file system supports POSIX permissions
+        assertTrue(output, output.contains("Exception: " + notFolder.getPath()));
     }
 
     @Test
