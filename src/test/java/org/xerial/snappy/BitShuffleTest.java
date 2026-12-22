@@ -326,6 +326,8 @@ public class BitShuffleTest {
         for (int i = 0; i < 8; i++) {
             assertEquals(i * 1000 + 7, result.getInt());
         }
+        // Nothing is written after the output range, which unshuffle sets the limit to
+        result.clear();
         for (int i = 32; i < 64; i++) {
             assertEquals(0, result.get(i));
         }
