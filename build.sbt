@@ -135,6 +135,7 @@ OsgiKeys.additionalHeaders :=
         "org/xerial/snappy/native/Windows/x86_64/snappyjava.dll;osname=win32;processor=x64",
         "org/xerial/snappy/native/Windows/x86_64/snappyjava.dll;osname=win32;processor=amd64",
         "org/xerial/snappy/native/Windows/x86/snappyjava.dll;osname=win32;processor=x86",
+        "org/xerial/snappy/native/Windows/aarch64/snappyjava.dll;osname=win32;processor=aarch64",
         "org/xerial/snappy/native/Mac/x86/libsnappyjava.jnilib;osname=macosx;processor=x86",
         "org/xerial/snappy/native/Mac/x86_64/libsnappyjava.dylib;osname=macosx;processor=x86-64",
         "org/xerial/snappy/native/Mac/aarch64/libsnappyjava.dylib;osname=macosx;processor=aarch64",
