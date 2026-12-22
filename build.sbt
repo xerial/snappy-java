@@ -104,7 +104,7 @@ crossPaths       := false
 libraryDependencies ++=
   Seq(
     "junit"               % "junit"              % "4.13.2" % "test",
-    "org.codehaus.plexus" % "plexus-classworlds" % "2.12.1" % "test",
+    "org.codehaus.plexus" % "plexus-classworlds" % "2.12.3" % "test",
     "org.osgi"            % "org.osgi.core"      % "6.0.0"  % "provided",
     "com.github.sbt"      % "junit-interface"    % "0.13.3" % "test",
     ("org.apache.hadoop"  % "hadoop-common"      % "3.4.3"  % "test").exclude(
@@ -154,7 +154,9 @@ OsgiKeys.additionalHeaders :=
         "org/xerial/snappy/native/AIX/ppc64/libsnappyjava.a;osname=aix;processor=ppc64",
         "org/xerial/snappy/native/SunOS/x86/libsnappyjava.so;osname=sunos;processor=x86",
         "org/xerial/snappy/native/SunOS/x86_64/libsnappyjava.so;osname=sunos;processor=x86-64",
-        "org/xerial/snappy/native/SunOS/sparc/libsnappyjava.so;osname=sunos;processor=sparc"
+        "org/xerial/snappy/native/SunOS/sparc/libsnappyjava.so;osname=sunos;processor=sparc",
+        // Optional: the bundle resolves on other platforms too, where the pure-java implementation is used
+        "*"
       ).mkString(","),
     "Bundle-DocURL"           -> "http://www.xerial.org/",
     "Bundle-License"          -> "http://www.apache.org/licenses/LICENSE-2.0.txt",

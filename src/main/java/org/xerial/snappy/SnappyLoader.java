@@ -34,6 +34,8 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Enumeration;
 import java.util.Properties;
 import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * <b>Internal only - Do not use this class.</b> This class loads a native
@@ -58,6 +60,10 @@ import java.util.UUID;
  * <i>org.xerial.snappy.tempdir</i> is set, use this folder instead of
  * <i>java.io.tmpdir</i>.
  * </ol>
+ * <p/>
+ * If none of them can be loaded, a slower pure-java implementation is used. Set the system property
+ * <i>org.xerial.snappy.purejava</i> to false to get an error instead, or to true to always use the pure-java
+ * implementation without loading a native library.
  * <p/>
  * <p>
  * If you do not want to use folder <i>java.io.tmpdir</i>, set the System
@@ -87,10 +93,16 @@ public class SnappyLoader
 
     private static boolean isLoaded = false;
 
+    // Loading failed once, so Snappy and BitShuffle use the pure-java implementation without trying (and warning) again
+    private static boolean fellBack = false;
+
     private static volatile SnappyApi snappyApi = null;
-    private static volatile BitShuffleNative bitshuffleApi = null;
+    private static volatile BitShuffleApi bitshuffleApi = null;
 
     private static File nativeLibFile = null;
+
+    // The reason why the bundled library could not be extracted, if it failed
+    private static IOException extractionError = null;
 
     static void cleanUpExtractedNativeLib()
     {
@@ -152,30 +164,62 @@ public class SnappyLoader
         loadSnappySystemProperties();
     }
 
+    /**
+     * Whether the system properties or the configuration file ask for the pure-java implementation. Calling this method
+     * makes sure that the configuration file is loaded, which reading the constant of the property name doesn't.
+     */
+    static boolean isPureJavaForced()
+    {
+        return Boolean.getBoolean(KEY_SNAPPY_PUREJAVA);
+    }
+
     static synchronized SnappyApi loadSnappyApi()
     {
-        if (snappyApi != null) {
-            return snappyApi;
+        if (snappyApi == null) {
+            setSnappyApi(loadNativeLibraryOrFallBack() ? new SnappyNative() : new PureJavaSnappy());
         }
-        loadNativeLibrary();
-        setSnappyApi(new SnappyNative());
         return snappyApi;
     }
 
-    static synchronized BitShuffleNative loadBitShuffleApi()
+    static synchronized BitShuffleApi loadBitShuffleApi()
     {
-        if (bitshuffleApi != null) {
-            return bitshuffleApi;
+        if (bitshuffleApi == null) {
+            bitshuffleApi = loadNativeLibraryOrFallBack() ? new BitShuffleNative() : new PureJavaBitShuffle();
         }
-        loadNativeLibrary();
-        bitshuffleApi = new BitShuffleNative();
         return bitshuffleApi;
+    }
+
+    /**
+     * @return true if the native library is loaded, false if the pure-java implementation must be used
+     */
+    private static boolean loadNativeLibraryOrFallBack()
+    {
+        if (isPureJavaForced() || fellBack) {
+            return false;
+        }
+        try {
+            loadNativeLibrary();
+            // A library that loads can still lack the native methods, which only a call finds out
+            new SnappyNative().maxCompressedLength(1);
+            return true;
+        }
+        catch (SnappyError | LinkageError e) {
+            if ("false".equalsIgnoreCase(System.getProperty(KEY_SNAPPY_PUREJAVA))) {
+                throw e;
+            }
+            Logger.getLogger(SnappyLoader.class.getName()).log(Level.WARNING,
+                    "Failed to load the native library of snappy-java. Using the slower pure-java implementation instead. "
+                            + "Set -D" + KEY_SNAPPY_PUREJAVA + "=true to use it without this warning, or =false to disable it.",
+                    e);
+            fellBack = true;
+            return false;
+        }
     }
 
     /**
      * Load a native library of snappy-java
      */
-    private synchronized static void loadNativeLibrary()
+    synchronized static void loadNativeLibrary()
     {
         if (!isLoaded) {
             try {
@@ -189,8 +233,15 @@ public class SnappyLoader
                 }
             }
             catch (Exception e) {
-                e.printStackTrace();
-                throw new SnappyError(SnappyErrorCode.FAILED_TO_LOAD_NATIVE_LIBRARY, e.getMessage());
+                SnappyError error = new SnappyError(SnappyErrorCode.FAILED_TO_LOAD_NATIVE_LIBRARY, e.getMessage());
+                error.initCause(e);
+                throw error;
+            }
+            catch (UnsatisfiedLinkError e) {
+                if (extractionError != null) {
+                    e.addSuppressed(extractionError);
+                }
+                throw e;
             }
             isLoaded = true;
         }
@@ -305,7 +356,8 @@ public class SnappyLoader
             return new File(targetFolder, extractedLibFileName);
         }
         catch (IOException e) {
-            e.printStackTrace(System.err);
+            // The caller then looks for a preinstalled library, and reports this error if there is none
+            extractionError = e;
             return null;
         }
     }

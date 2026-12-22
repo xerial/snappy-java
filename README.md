@@ -13,6 +13,7 @@ snappy-java is a Java port of the [snappy](https://github.com/google/snappy), a 
   * Compression/decompression of Java primitive arrays (`float[]`, `double[]`, `int[]`, `short[]`, `long[]`, etc.)
      * To improve the compression ratios of these arrays, you can use a fast data-rearrangement implementation ([`BitShuffle`](https://oss.sonatype.org/service/local/repositories/releases/archive/org/xerial/snappy/snappy-java/1.1.8/snappy-java-1.1.8-javadoc.jar/!/org/xerial/snappy/BitShuffle.html)) before compression
   * Portable across various operating systems; Snappy-java contains native libraries built for Window/Mac/Linux, etc. snappy-java loads one of these libraries according to your machine environment (It looks system properties, `os.name` and `os.arch`).
+     * If no native library can be loaded, snappy-java falls back to a slower [pure-Java implementation](#pure-java-implementation).
   * Simple usage. Add the snappy-java-(version).jar file to your classpath. Then call compression/decompression methods in `org.xerial.snappy.Snappy`.
   * [Framing-format support](https://github.com/google/snappy/blob/master/framing_format.txt) (Since 1.1.0 version)
   * OSGi support
@@ -245,6 +246,22 @@ GitHub action [https://github.com/xerial/snappy-java/blob/master/.github/workflo
 Simply put the snappy-java's jar to WEB-INF/lib folder of your web application. Usual JNI-library specific problem no longer exists since snappy-java version 1.0.3 or higher can be loaded by multiple class loaders.
 
 
+### Pure-Java implementation
+
+If no native library can be loaded (for example, there is none for your platform, or the temporary folder doesn't allow executing files), snappy-java logs a warning with the cause and uses a pure-Java implementation. It reads and writes the same formats, without `sun.misc.Unsafe`, but is slower than the native library. `Snappy.isPureJava()` tells which one is in use.
+
+The system property `org.xerial.snappy.purejava` controls this choice. Set it before any class of snappy-java is loaded:
+
+| `org.xerial.snappy.purejava` | Behavior |
+|---|---|
+| not set | Use the native library, or the pure-Java implementation if the library can't be loaded |
+| `true` | Always use the pure-Java implementation. No native library is loaded |
+| `false` | Always use the native library, and throw an error if it can't be loaded |
+
+In the pure-Java implementation, the methods of `Snappy` that take raw memory addresses (`long`) throw `SnappyError`. Everything else works the same, including the stream classes and `BitShuffle`.
+
+Versions 1.1.9.0 to 1.1.10.x ignore this property. If your application still sets it to `true`, remove the setting to keep using the native library.
+
 ### Configure snappy-java using property file
 
 Prepare org-xerial-snappy.properties file (under the root path of your library) in Java's property file format.
@@ -254,6 +271,7 @@ Here is a list of the available properties:
  * org.xerial.snappy.lib.name   (library file name)
  * org.xerial.snappy.tempdir    (temporary directory to extract a native library bundled in snappy-java)
  * org.xerial.snappy.use.systemlib  (if this value is true, use system installed libsnappyjava.so looking the path specified by java.library.path) 
+ * org.xerial.snappy.purejava  (true: always use the [pure-Java implementation](#pure-java-implementation), false: never use it)
 
 ----
 Snappy-java is developed by [Taro L. Saito](http://www.xerial.org/leo). Twitter  [@taroleo](http://twitter.com/#!/taroleo)

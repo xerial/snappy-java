@@ -39,6 +39,7 @@ import java.nio.ByteBuffer;
  * @author leo
  */
 public class BitShuffleNative
+        implements BitShuffleApi
 {
 
     // ------------------------------------------------------------------------
@@ -46,15 +47,19 @@ public class BitShuffleNative
     // A quick benchmark result can be found in a gist below;
     // https://gist.github.com/maropu/01103215df34b317a7a7
     // ------------------------------------------------------------------------
+    @Override
     public native int shuffle(Object input, int inputOffset, int typeSize, int byteLength, Object output, int outputOffset)
             throws IOException;
 
+    @Override
     public native int shuffleDirectBuffer(ByteBuffer input, int inputOffset, int typeSize, int byteLength, ByteBuffer output, int outputOffset)
             throws IOException;
 
+    @Override
     public native int unshuffle(Object input, int inputOffset, int typeSize, int byteLength, Object output, int outputOffset)
             throws IOException;
 
+    @Override
     public native int unshuffleDirectBuffer(ByteBuffer input, int inputOffset, int typeSize, int byteLength, ByteBuffer output, int outputOffset)
             throws IOException;
 }

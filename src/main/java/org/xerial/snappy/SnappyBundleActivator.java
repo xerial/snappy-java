@@ -45,11 +45,16 @@ public class SnappyBundleActivator
 
     /**
      * Make a call to {@link System#loadLibrary(String)} to load the native library which assumes
-     * that the library is available on the path based on this {@link Bundle}'s {@link Manifest}.
+     * that the library is available on the path based on this {@link Bundle}'s {@link Manifest}. If it isn't,
+     * {@link SnappyLoader} looks for another native library or falls back to the pure-java implementation.
      */
     public void start(BundleContext context)
             throws Exception
     {
+        if (SnappyLoader.isPureJavaForced()) {
+            SnappyLoader.loadSnappyApi();
+            return;
+        }
         String library = System.mapLibraryName(LIBRARY_NAME);
         String osArch = System.getProperty("os.arch");
 
@@ -57,7 +62,13 @@ public class SnappyBundleActivator
             // some MacOS JDK7+ vendors map to dylib instead of jnilib
             library = library.replace(".dylib", ".jnilib");
         }
-        System.loadLibrary(library);
+        try {
+            System.loadLibrary(library);
+        }
+        catch (UnsatisfiedLinkError e) {
+            SnappyLoader.loadSnappyApi();
+            return;
+        }
         SnappyLoader.setSnappyApi(new SnappyNative());
     }
 
