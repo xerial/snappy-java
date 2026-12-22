@@ -190,7 +190,7 @@ final class PureJavaSnappy
     /**
      * Copies a range given by absolute positions, whatever the buffer's own position and limit are
      */
-    private static byte[] read(ByteBuffer buffer, int offset, int length)
+    static byte[] read(ByteBuffer buffer, int offset, int length)
     {
         byte[] bytes = new byte[length];
         ByteBuffer view = buffer.duplicate();
@@ -200,7 +200,7 @@ final class PureJavaSnappy
         return bytes;
     }
 
-    private static void write(byte[] bytes, int length, ByteBuffer buffer, int offset)
+    static void write(byte[] bytes, int length, ByteBuffer buffer, int offset)
     {
         ByteBuffer view = buffer.duplicate();
         view.clear();
@@ -212,7 +212,7 @@ final class PureJavaSnappy
      * Byte-level access to primitive arrays in the byte order of the machine, which is what the native library sees.
      * Offsets and lengths are in bytes and need not be multiples of the element size.
      */
-    private static final class PrimitiveArrayBytes
+    static final class PrimitiveArrayBytes
     {
         static byte[] read(Object array, int offset, int length)
         {

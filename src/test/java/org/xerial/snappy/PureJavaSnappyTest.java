@@ -31,7 +31,7 @@ public class PureJavaSnappyTest
     public static void loadNativeLibrary()
     {
         // Unlike loadSnappyApi, this loads the library even when the tests run with org.xerial.snappy.purejava=true
-        SnappyLoader.loadBitShuffleApi();
+        SnappyLoader.loadNativeLibrary();
     }
 
     private static Map<String, byte[]> inputs()
