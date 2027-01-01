@@ -382,4 +382,65 @@ public class BitShuffleTest {
         double[] result = BitShuffle.unshuffleDoubleArray(shuffledData);
         assertArrayEquals(data, result, 0.0000001f);
     }
+
+    private static void assertMisaligned(IllegalArgumentException e, int typeSize)
+    {
+        assertEquals("length of input shuffled data must be a multiple of the given type size: " + typeSize, e.getMessage());
+    }
+
+    @Test
+    public void unshuffleMisalignedArray()
+            throws Exception
+    {
+        // The trailing bytes must not be dropped silently
+        for (int length : new int[] {1, 3, 7, 9, 65}) {
+            byte[] input = new byte[length];
+            try {
+                BitShuffle.unshuffleShortArray(input);
+                fail("expected IllegalArgumentException");
+            }
+            catch (IllegalArgumentException e) {
+                assertMisaligned(e, 2);
+            }
+            try {
+                BitShuffle.unshuffleIntArray(input);
+                fail("expected IllegalArgumentException");
+            }
+            catch (IllegalArgumentException e) {
+                assertMisaligned(e, 4);
+            }
+            try {
+                BitShuffle.unshuffleFloatArray(input);
+                fail("expected IllegalArgumentException");
+            }
+            catch (IllegalArgumentException e) {
+                assertMisaligned(e, 4);
+            }
+            try {
+                BitShuffle.unshuffleLongArray(input);
+                fail("expected IllegalArgumentException");
+            }
+            catch (IllegalArgumentException e) {
+                assertMisaligned(e, 8);
+            }
+            try {
+                BitShuffle.unshuffleDoubleArray(input);
+                fail("expected IllegalArgumentException");
+            }
+            catch (IllegalArgumentException e) {
+                assertMisaligned(e, 8);
+            }
+        }
+    }
+
+    @Test
+    public void shuffleEmptyArrays()
+            throws Exception
+    {
+        assertEquals(0, BitShuffle.unshuffleShortArray(BitShuffle.shuffle(new short[0])).length);
+        assertEquals(0, BitShuffle.unshuffleIntArray(BitShuffle.shuffle(new int[0])).length);
+        assertEquals(0, BitShuffle.unshuffleLongArray(BitShuffle.shuffle(new long[0])).length);
+        assertEquals(0, BitShuffle.unshuffleFloatArray(BitShuffle.shuffle(new float[0])).length);
+        assertEquals(0, BitShuffle.unshuffleDoubleArray(BitShuffle.shuffle(new double[0])).length);
+    }
 }
