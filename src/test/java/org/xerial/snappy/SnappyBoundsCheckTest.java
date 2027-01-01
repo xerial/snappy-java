@@ -477,6 +477,37 @@ public class SnappyBoundsCheckTest
         }
     }
 
+    private static void assertTooLargeArray(int arrayLength, int elementSize)
+    {
+        try {
+            Snappy.byteSizeOf(arrayLength, elementSize);
+            fail("expected SnappyError");
+        }
+        catch (SnappyError e) {
+            assertEquals(SnappyErrorCode.TOO_LARGE_INPUT, e.errorCode);
+        }
+    }
+
+    // byteSizeOf is called directly to avoid allocating arrays of 2GB or more
+    @Test
+    public void arrayByteSizeOverflow()
+            throws Exception
+    {
+        // the int product is positive and larger than the array length
+        assertTooLargeArray(0x28000000, 8);
+        assertTooLargeArray(0x58000000, 4);
+        // the int product is negative
+        assertTooLargeArray(0x40000001, 2);
+
+        for (int elementSize : new int[] {2, 4, 8}) {
+            int maxLength = Integer.MAX_VALUE / elementSize;
+            assertEquals(0, Snappy.byteSizeOf(0, elementSize));
+            assertEquals(maxLength * elementSize, Snappy.byteSizeOf(maxLength, elementSize));
+            assertTooLargeArray(maxLength + 1, elementSize);
+            assertTooLargeArray(Integer.MAX_VALUE, elementSize);
+        }
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void maxCompressedLengthOfNegativeSize()
             throws Exception

@@ -183,11 +183,7 @@ public class Snappy
     public static byte[] compress(char[] input)
             throws IOException
     {
-        int byteSize = input.length * 2;
-        if (byteSize < input.length) {
-            throw new SnappyError(SnappyErrorCode.TOO_LARGE_INPUT, "input array size is too large: " + input.length);
-        }
-        return rawCompress(input, byteSize); // char uses 2 bytes
+        return rawCompress(input, byteSizeOf(input.length, 2)); // char uses 2 bytes
     }
 
     /**
@@ -199,11 +195,7 @@ public class Snappy
     public static byte[] compress(double[] input)
             throws IOException
     {
-        int byteSize = input.length * 8;
-        if (byteSize < input.length) {
-            throw new SnappyError(SnappyErrorCode.TOO_LARGE_INPUT, "input array size is too large: " + input.length);
-        }
-        return rawCompress(input, byteSize); // double uses 8 bytes
+        return rawCompress(input, byteSizeOf(input.length, 8)); // double uses 8 bytes
     }
 
     /**
@@ -215,11 +207,7 @@ public class Snappy
     public static byte[] compress(float[] input)
             throws IOException
     {
-        int byteSize = input.length * 4;
-        if (byteSize < input.length) {
-            throw new SnappyError(SnappyErrorCode.TOO_LARGE_INPUT, "input array size is too large: " + input.length);
-        }
-        return rawCompress(input, byteSize); // float uses 4 bytes
+        return rawCompress(input, byteSizeOf(input.length, 4)); // float uses 4 bytes
     }
 
     /**
@@ -231,11 +219,7 @@ public class Snappy
     public static byte[] compress(int[] input)
             throws IOException
     {
-        int byteSize = input.length * 4;
-        if (byteSize < input.length) {
-            throw new SnappyError(SnappyErrorCode.TOO_LARGE_INPUT, "input array size is too large: " + input.length);
-        }
-        return rawCompress(input, byteSize); // int uses 4 bytes
+        return rawCompress(input, byteSizeOf(input.length, 4)); // int uses 4 bytes
     }
 
     /**
@@ -247,11 +231,7 @@ public class Snappy
     public static byte[] compress(long[] input)
             throws IOException
     {
-        int byteSize = input.length * 8;
-        if (byteSize < input.length) {
-            throw new SnappyError(SnappyErrorCode.TOO_LARGE_INPUT, "input array size is too large: " + input.length);
-        }
-        return rawCompress(input, byteSize); // long uses 8 bytes
+        return rawCompress(input, byteSizeOf(input.length, 8)); // long uses 8 bytes
     }
 
     /**
@@ -263,11 +243,7 @@ public class Snappy
     public static byte[] compress(short[] input)
             throws IOException
     {
-        int byteSize = input.length * 2;
-        if (byteSize < input.length) {
-            throw new SnappyError(SnappyErrorCode.TOO_LARGE_INPUT, "input array size is too large: " + input.length);
-        }
-        return rawCompress(input, byteSize); // short uses 2 bytes
+        return rawCompress(input, byteSizeOf(input.length, 2)); // short uses 2 bytes
     }
 
     /**
@@ -624,6 +600,19 @@ public class Snappy
             throw new SnappyError(SnappyErrorCode.TOO_LARGE_INPUT, String.format(
                     "byte size of range [off:%,d, len:%,d] exceeds Integer.MAX_VALUE", off, len));
         }
+    }
+
+    /**
+     * Returns the byte size of a typed array of arrayLength elements, ensuring that it fits in int. The product is
+     * computed in long, since an overflowed int product can still be positive and larger than arrayLength.
+     */
+    static int byteSizeOf(int arrayLength, int elementSize)
+    {
+        long byteSize = (long) arrayLength * elementSize;
+        if (byteSize > Integer.MAX_VALUE) {
+            throw new SnappyError(SnappyErrorCode.TOO_LARGE_INPUT, "input array size is too large: " + arrayLength);
+        }
+        return (int) byteSize;
     }
 
     /**

@@ -95,12 +95,10 @@ public class BitShuffle
      * @throws IOException
      */
     public static byte[] shuffle(short[] input) throws IOException {
-        if (input.length * 2 < input.length) {
-            throw new SnappyError(SnappyErrorCode.TOO_LARGE_INPUT, "input array size is too large: " + input.length);
-        }
-        byte[] output = new byte[input.length * 2];
-        int numProcessed = impl.shuffle(input, 0, 2, input.length * 2, output, 0);
-        assert(numProcessed == input.length * 2);
+        int byteSize = Snappy.byteSizeOf(input.length, 2);
+        byte[] output = new byte[byteSize];
+        int numProcessed = impl.shuffle(input, 0, 2, byteSize, output, 0);
+        assert(numProcessed == byteSize);
         return output;
     }
 
@@ -112,12 +110,10 @@ public class BitShuffle
      * @throws IOException
      */
     public static byte[] shuffle(int[] input) throws IOException {
-        if (input.length * 4 < input.length) {
-            throw new SnappyError(SnappyErrorCode.TOO_LARGE_INPUT, "input array size is too large: " + input.length);
-        }
-        byte[] output = new byte[input.length * 4];
-        int numProcessed = impl.shuffle(input, 0, 4, input.length * 4, output, 0);
-        assert(numProcessed == input.length * 4);
+        int byteSize = Snappy.byteSizeOf(input.length, 4);
+        byte[] output = new byte[byteSize];
+        int numProcessed = impl.shuffle(input, 0, 4, byteSize, output, 0);
+        assert(numProcessed == byteSize);
         return output;
     }
 
@@ -129,12 +125,10 @@ public class BitShuffle
      * @throws IOException
      */
     public static byte[] shuffle(long[] input) throws IOException {
-        if (input.length * 8 < input.length) {
-            throw new SnappyError(SnappyErrorCode.TOO_LARGE_INPUT, "input array size is too large: " + input.length);
-        }
-        byte[] output = new byte[input.length * 8];
-        int numProcessed = impl.shuffle(input, 0, 8, input.length * 8, output, 0);
-        assert(numProcessed == input.length * 8);
+        int byteSize = Snappy.byteSizeOf(input.length, 8);
+        byte[] output = new byte[byteSize];
+        int numProcessed = impl.shuffle(input, 0, 8, byteSize, output, 0);
+        assert(numProcessed == byteSize);
         return output;
     }
 
@@ -146,12 +140,10 @@ public class BitShuffle
      * @throws IOException
      */
     public static byte[] shuffle(float[] input) throws IOException {
-        if (input.length * 4 < input.length) {
-            throw new SnappyError(SnappyErrorCode.TOO_LARGE_INPUT, "input array size is too large: " + input.length);
-        }
-        byte[] output = new byte[input.length * 4];
-        int numProcessed = impl.shuffle(input, 0, 4, input.length * 4, output, 0);
-        assert(numProcessed == input.length * 4);
+        int byteSize = Snappy.byteSizeOf(input.length, 4);
+        byte[] output = new byte[byteSize];
+        int numProcessed = impl.shuffle(input, 0, 4, byteSize, output, 0);
+        assert(numProcessed == byteSize);
         return output;
     }
 
@@ -163,12 +155,10 @@ public class BitShuffle
      * @throws IOException
      */
     public static byte[] shuffle(double[] input) throws IOException {
-        if (input.length * 8 < input.length) {
-            throw new SnappyError(SnappyErrorCode.TOO_LARGE_INPUT, "input array size is too large: " + input.length);
-        }
-        byte[] output = new byte[input.length * 8];
-        int numProcessed = impl.shuffle(input, 0, 8, input.length * 8, output, 0);
-        assert(numProcessed == input.length * 8);
+        int byteSize = Snappy.byteSizeOf(input.length, 8);
+        byte[] output = new byte[byteSize];
+        int numProcessed = impl.shuffle(input, 0, 8, byteSize, output, 0);
+        assert(numProcessed == byteSize);
         return output;
     }
 
@@ -201,9 +191,7 @@ public class BitShuffle
         int uPos = shuffled.position();
         int uLen = shuffled.remaining();
         int typeSize = type.getTypeSize();
-        if (uLen % typeSize != 0) {
-            throw new IllegalArgumentException("length of input shuffled data must be a multiple of the given type size: " + typeSize);
-        }
+        checkShuffledLength(uLen, typeSize);
         if (output.remaining() < uLen) {
             throw new IllegalArgumentException("not enough space for output");
         }
@@ -217,13 +205,24 @@ public class BitShuffle
     }
 
     /**
+     * Rejects shuffled data that is not a whole number of elements, whose trailing bytes would not be unshuffled.
+     */
+    private static void checkShuffledLength(int length, int typeSize) {
+        if (length % typeSize != 0) {
+            throw new IllegalArgumentException("length of input shuffled data must be a multiple of the given type size: " + typeSize);
+        }
+    }
+
+    /**
      * Convert the input bit-shuffled byte array into an original short array.
      *
      * @param input
      * @return a short array
      * @throws IOException
+     * @throws IllegalArgumentException when the input length is not a multiple of 2
      */
     public static short[] unshuffleShortArray(byte[] input) throws IOException {
+        checkShuffledLength(input.length, 2);
         short[] output = new short[input.length / 2];
         int numProcessed = impl.unshuffle(input, 0, 2, input.length, output, 0);
         assert(numProcessed == input.length);
@@ -236,8 +235,10 @@ public class BitShuffle
      * @param input
      * @return an int array
      * @throws IOException
+     * @throws IllegalArgumentException when the input length is not a multiple of 4
      */
     public static int[] unshuffleIntArray(byte[] input) throws IOException {
+        checkShuffledLength(input.length, 4);
         int[] output = new int[input.length / 4];
         int numProcessed = impl.unshuffle(input, 0, 4, input.length, output, 0);
         assert(numProcessed == input.length);
@@ -250,8 +251,10 @@ public class BitShuffle
      * @param input
      * @return a long array
      * @throws IOException
+     * @throws IllegalArgumentException when the input length is not a multiple of 8
      */
     public static long[] unshuffleLongArray(byte[] input) throws IOException {
+        checkShuffledLength(input.length, 8);
         long[] output = new long[input.length / 8];
         int numProcessed = impl.unshuffle(input, 0, 8, input.length, output, 0);
         assert(numProcessed == input.length);
@@ -264,8 +267,10 @@ public class BitShuffle
      * @param input
      * @return an float array
      * @throws IOException
+     * @throws IllegalArgumentException when the input length is not a multiple of 4
      */
     public static float[] unshuffleFloatArray(byte[] input) throws IOException {
+        checkShuffledLength(input.length, 4);
         float[] output = new float[input.length / 4];
         int numProcessed = impl.unshuffle(input, 0, 4, input.length, output, 0);
         assert(numProcessed == input.length);
@@ -278,8 +283,10 @@ public class BitShuffle
      * @param input
      * @return a double array
      * @throws IOException
+     * @throws IllegalArgumentException when the input length is not a multiple of 8
      */
     public static double[] unshuffleDoubleArray(byte[] input) throws IOException {
+        checkShuffledLength(input.length, 8);
         double[] output = new double[input.length / 8];
         int numProcessed = impl.unshuffle(input, 0, 8, input.length, output, 0);
         assert(numProcessed == input.length);
